@@ -73,7 +73,18 @@ dmesg | grep -i 'table upgrade'   # (as root) shows the DSDT override
 
 The kernel will still report `PUBS` as unused and the controllers as D3hot (`resource_in_use=0`). That is cosmetic: the supply is no longer cut. The trade-off is that Linux can never switch off the USB port supply, which costs negligible power.
 
-> **Run `sudo sh dsdt/uninstall.sh` before any BIOS update.** A stale DSDT override would replace the new firmware's table. Re-run `install.sh` after updating, if it's still needed.
+### BIOS updates
+
+The override is purely an OS-side change: nothing is flashed, and the firmware itself is untouched. But at every boot, the kernel replaces the firmware's DSDT with the patched copy, which is a snapshot of the **current** BIOS's table under the same OEM IDs. A BIOS update ships a new DSDT that matches its own SSDTs, SMM handlers and EC firmware. If the old snapshot were still loaded after an update, one of two things would happen. The kernel might ignore it, so the fix is lost; that's harmless. Or it might keep substituting it, so the old ACPI code runs against the new firmware, which could break power, thermal or EC behaviour in subtle ways. So:
+
+1. `sudo sh dsdt/uninstall.sh` and reboot.
+2. Update the BIOS.
+3. Check whether the USB problem still exists.
+4. If it does, `sudo sh dsdt/install.sh` again. It rebuilds the patch from the **new** firmware's own tables.
+
+Kernel and distribution upgrades need no action. The initramfs hook includes the override in every rebuilt initrd.
+
+`ssdt/` and `dsdt/` share the same hook and archive (`/etc/initramfs-tools/hooks/acpi_override`, `/etc/initramfs-tools/acpi_override.cpio`), so installing one replaces the other, and either `uninstall.sh` removes whichever is installed.
 
 If the system fails to boot, edit the GRUB entry and point `initrd` at the `.pre-pubsfix` image, then run `uninstall.sh`.
 
