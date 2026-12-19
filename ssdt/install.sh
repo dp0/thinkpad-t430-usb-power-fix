@@ -1,6 +1,7 @@
 #!/bin/sh
 # Install the PUBS ACPI overlay into the initramfs. Run as root.
 set -e
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 HERE=$(cd "$(dirname "$0")" && pwd)
 KVER=$(uname -r)
 cp -n /boot/initrd.img-$KVER /boot/initrd.img-$KVER.pre-pubsfix   # rollback copy
