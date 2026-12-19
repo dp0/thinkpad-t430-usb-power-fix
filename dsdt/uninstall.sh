@@ -6,6 +6,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 [ "$(id -u)" = 0 ] || { echo "uninstall.sh: run as root" >&2; exit 1; }
 
 rm -f /etc/initramfs-tools/hooks/t430-pubsfix /etc/initramfs-tools/t430-pubsfix.cpio
+rm -rf /etc/t430-pubsfix        # saved original tables + BIOS version
 # early versions used generic names; only remove them if they are ours
 OLD_HOOK=/etc/initramfs-tools/hooks/acpi_override
 # Our own hook from early versions, matched byte-for-byte (never touch anyone else's)

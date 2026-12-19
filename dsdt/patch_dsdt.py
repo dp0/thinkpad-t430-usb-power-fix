@@ -2,6 +2,7 @@
 """Patch a decompiled ThinkPad T430 DSDT so PUBS._OFF never cuts USB power.
 
 Usage: patch_dsdt.py DSDT.dsl > DSDT-patched.dsl
+       patch_dsdt.py --check DSDT.dsl   exit 0 = unpatched, 3 = already patched
 
 Changes:
   1. Bump the OEM revision so the kernel accepts the table as an upgrade
@@ -34,9 +35,13 @@ def block_end(text, open_brace):
     die("unbalanced braces")
 
 
-if len(sys.argv) != 2:
-    die("usage: patch_dsdt.py DSDT.dsl")
-src = open(sys.argv[1]).read()
+args = sys.argv[1:]
+check = bool(args) and args[0] == "--check"
+if check:
+    args = args[1:]
+if len(args) != 1:
+    die("usage: patch_dsdt.py [--check] DSDT.dsl")
+src = open(args[0]).read()
 
 # 1. OEM revision bump (last argument of DefinitionBlock)
 m = re.search(r'DefinitionBlock \("[^"]*", "DSDT", \w+, "[^"]*", "[^"]*", (0x[0-9A-Fa-f]+)\)', src)
@@ -60,6 +65,10 @@ ob = src.find("{", o, pe)
 if ob < 0:
     die("PUBS._OFF has no body")
 oe = block_end(src, ob)
+if check:
+    empty = src[ob + 1:oe].strip() == ""
+    sys.stderr.write("patch_dsdt.py: PUBS._OFF is %s\n" % ("already patched (empty)" if empty else "original"))
+    sys.exit(3 if empty else 0)
 line_start = src.rfind("\n", 0, o) + 1
 indent = src[line_start:o]
 body = ("{\n" + indent + "    // patched: never cut external USB 5V "

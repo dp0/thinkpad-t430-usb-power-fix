@@ -62,7 +62,7 @@ The script decompiles with the SSDTs as externals and recompiles with optimisati
 
 ```sh
 sudo apt install acpica-tools
-sudo sh dsdt/install.sh        # add --force to skip the T430 model check
+sudo sh dsdt/install.sh        # --force skips the T430 check; --tables DIR builds from saved copies
 sudo reboot
 lsusb                                  # external devices are listed
 sudo dmesg | grep -i 'table upgrade'   # "Table Upgrade: override [DSDT-LENOVO-TP-G1   ]"
@@ -71,22 +71,30 @@ sudo dmesg | grep -i 'table upgrade'   # "Table Upgrade: override [DSDT-LENOVO-T
 What `install.sh` does:
 
 - It refuses to run unless the machine is a T430 (DMI `product_version`; `--force` overrides this) and the running kernel has `CONFIG_ACPI_TABLE_UPGRADE=y`.
+- It picks the source tables: `--tables DIR` if given, otherwise the originals it saved on a previous install (if the BIOS is unchanged), otherwise the live tables in `/sys/firmware/acpi/tables`. While an override is active, the live DSDT is the patched one, so if the chosen DSDT is already patched it stops and says what to do. This keeps re-runs from patching a patched table.
 - It builds and compiles the patched table in a temporary directory. Nothing under `/etc` or `/boot` changes unless that succeeds, and `patch_dsdt.py` stops if `PUBS` or its `_OFF` method isn't found.
 - It saves a pristine copy of every initrd as `/boot/initrd.img-<version>.pre-pubsfix`, skipping any that already contain an ACPI override, after checking there's room in `/boot`.
-- It installs `/etc/initramfs-tools/t430-pubsfix.cpio` and the hook `/etc/initramfs-tools/hooks/t430-pubsfix`, then runs `update-initramfs -u -k all`. If that fails, the hook is removed again.
+- It saves the unpatched source tables and the BIOS version (`/sys/class/dmi/id/bios_version`) in `/etc/t430-pubsfix/`.
+- It installs `/etc/initramfs-tools/t430-pubsfix.cpio` and the hook `/etc/initramfs-tools/hooks/t430-pubsfix`, then runs `update-initramfs -u -k all`. If that fails, the hook is removed again. The hook only adds the override while the BIOS version matches the saved one; otherwise it prints a warning and leaves it out.
 
 Linux will still report `PUBS` as unused and the controllers as D3hot (`resource_in_use=0`). That is cosmetic: the supply is no longer cut. The trade-off is that Linux can never switch off the USB port supply, which costs negligible power.
 
-To remove it, run `sudo sh dsdt/uninstall.sh`. It removes the hook and archive, rebuilds all initrds without them, and then deletes the `.pre-pubsfix` copies. If the system fails to boot, edit the GRUB entry and point `initrd` at the `.pre-pubsfix` image, then run `uninstall.sh`.
+To remove it, run `sudo sh dsdt/uninstall.sh`. It removes the hook, the archive and `/etc/t430-pubsfix/`, rebuilds all initrds without them, and then deletes the `.pre-pubsfix` copies. If the system fails to boot, edit the GRUB entry and point `initrd` at the `.pre-pubsfix` image, then run `uninstall.sh`.
 
 ### BIOS updates
 
 The override is purely an OS-side change: nothing is flashed, and the firmware itself is untouched. But at every boot, the kernel replaces the firmware's DSDT with the patched copy, which is a snapshot of the **current** BIOS's table under the same OEM IDs.
 
-The kernel only applies an override whose OEM revision is **strictly greater** than the firmware table's. The T430's DSDT revision tracks the BIOS version (BIOS 2.53 = `0x2530`, so the patch is `0x2531`). So:
+Two safeguards keep a stale patch from being used after the firmware changes:
 
-- **BIOS upgrade:** the new firmware's DSDT has a higher revision, so the kernel ignores the old snapshot. Nothing breaks, but the fix stops applying. Run `uninstall.sh`, then check whether the problem still exists; if it does, run `install.sh` again to rebuild the patch from the new firmware's tables.
-- **BIOS downgrade or reflash to an older or same-version image:** the old snapshot would still be applied on top of different firmware. **Run `uninstall.sh` first**, then reinstall afterwards if needed.
+1. **The kernel** only applies an override whose OEM revision is **strictly greater** than the firmware table's. The T430's DSDT revision tracks the BIOS version (BIOS 2.53 = `0x2530`, so the patch is `0x2531`). After a BIOS **upgrade**, the old patch is simply ignored.
+2. **The hook** compares the BIOS version with the one the patch was built for. After any BIOS change, including a downgrade or a reflash, the next `update-initramfs`, for example on a kernel update, leaves the override out and prints a warning.
+
+Until that next rebuild, the existing initrds still contain the old patch. That's only a problem for a **downgrade or reflash**, where the kernel would still apply it. So, to be safe with any BIOS change:
+
+1. `sudo sh dsdt/uninstall.sh` (or at least `sudo update-initramfs -u -k all` afterwards) and reboot.
+2. Change the BIOS.
+3. Check whether the USB problem still exists. If it does, `sudo sh dsdt/install.sh` builds a new patch from the new firmware's tables.
 
 Kernel and distribution upgrades need no action. The hook includes the override in every rebuilt initrd.
 
