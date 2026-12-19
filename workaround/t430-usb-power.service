@@ -1,0 +1,14 @@
+[Unit]
+Description=Restore T430 external USB port power (ACPI PUBS workaround)
+After=systemd-udev-settle.service systemd-udevd.service
+Wants=systemd-udevd.service
+
+[Service]
+Type=oneshot
+# give the USB host drivers time to bind
+ExecStartPre=/bin/sleep 2
+ExecStart=/usr/local/sbin/t430-usb-power.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

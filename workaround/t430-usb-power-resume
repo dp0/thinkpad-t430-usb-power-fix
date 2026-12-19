@@ -1,0 +1,4 @@
+#!/bin/sh
+# systemd-sleep hook: re-apply the PUBS workaround after resume.
+[ "$1" = post ] && /usr/local/sbin/t430-usb-power.sh
+exit 0
