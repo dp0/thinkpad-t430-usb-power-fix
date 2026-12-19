@@ -1,5 +1,5 @@
 #!/bin/sh
-# Remove the ACPI table override (patched DSDT or SSDT overlay) from the
+# Remove the ACPI table override (patched DSDT) from the
 # initramfs and rebuild it. Run as root, e.g. before a BIOS update.
 set -e
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
